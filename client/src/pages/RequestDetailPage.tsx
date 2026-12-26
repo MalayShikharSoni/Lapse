@@ -104,7 +104,7 @@ function RequestDetailView({ id }: { id: string }) {
       ) : null}
 
       <section className={page.panel} aria-label="Where this stands">
-        <p className={styles.explain}>{explainStatus(request, owner ? 'owner' : 'staff')}</p>
+        <p className={styles.explain}>{explainStatus(request, owner ? 'owner' : 'staff', request.events)}</p>
         {request.status === 'active' && request.expiresAt ? (
           <div className={styles.countdown}>
             <Countdown expiresAt={request.expiresAt} activatedAt={request.activatedAt} />

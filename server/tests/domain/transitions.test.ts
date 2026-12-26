@@ -65,6 +65,8 @@ const ALLOWED: Expected[] = [
   { from: 'awaiting_acceptance', action: 'invitation_accepted', to: 'active', who: SYSTEM },
   { from: 'awaiting_acceptance', action: 'invitation_lapsed', to: 'grant_failed', who: SYSTEM },
   { from: 'grant_failed', action: 'retry', to: 'provisioning', who: APPROVER_OR_ADMIN },
+  { from: 'provisioning', action: 'grant_abandoned', to: 'revoking', who: SYSTEM, intent: 'revoke' },
+  { from: 'awaiting_acceptance', action: 'grant_abandoned', to: 'revoking', who: SYSTEM, intent: 'revoke' },
   // ending access (always via revoking)
   { from: 'active', action: 'expire', to: 'revoking', who: SYSTEM, intent: 'expiry' },
   { from: 'active', action: 'revoke', to: 'revoking', who: ENDERS, intent: 'revoke' },

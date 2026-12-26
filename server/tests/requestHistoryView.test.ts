@@ -68,10 +68,23 @@ describe('what a requester and an approver see in a request\'s history', () => {
     const request = await makeRequest(requester._id, {
       status: 'grant_failed',
       failureReason: 'The invitation was not accepted in time',
+      failureKind: 'lapse',
       lastError: null,
     });
     const agent = await signedInAgent(requester.email);
     expect((await agent.get(`/api/requests/${request.id}`)).body.request.failureReason).toBe('The invitation was not accepted in time');
+  });
+
+  it('keeps hiding a grant error after lastError has moved on, as it does once the request is closed', async () => {
+    const requester = await makeUser();
+    const request = await makeRequest(requester._id, {
+      status: 'revoked',
+      failureReason: 'The token cannot see acme/secret-repo',
+      failureKind: 'provider',
+      lastError: null,
+    });
+    const agent = await signedInAgent(requester.email);
+    expect((await agent.get(`/api/requests/${request.id}`)).body.request.failureReason).toBeNull();
   });
 
   it('hides a grant error that is also the failure reason', async () => {

@@ -188,21 +188,28 @@ export function createProcessor(deps: WorkerDeps) {
       await checkpoint('after_check', id);
 
       if (!request.grantAttemptedAt && existing.state !== 'none') {
-        await failGrant(id, 'The target already had access that Lapse did not grant', 'pre_existing_access');
+        await giveUp(id, 'The target already had access that Lapse did not grant', 'pre_existing_access');
         return;
       }
       if (request.grantAttemptedAt && existing.state !== 'none') {
         outcome = existing; // a previous attempt got through: it is ours
       } else {
-        if (provider.preflight) await withTimeout(provider.preflight(target), config.providerTimeoutMs, 'preflight');
-        await recordGrantAttempt(id, now());
+        const prepared = provider.preflight
+          ? await withTimeout(provider.preflight(target), config.providerTimeoutMs, 'preflight')
+          : undefined;
+        if (prepared?.accountId) target.githubAccountId = prepared.accountId;
+        // Revoked, or the owner disabled, while we were talking to the provider: grant nothing.
+        if (!(await recordGrantAttempt(id, now(), target.githubAccountId))) {
+          await releaseLease(id);
+          return;
+        }
         await checkpoint('after_attempt_saved', id);
         outcome = await withTimeout(provider.grant(target), config.providerTimeoutMs, 'grant');
       }
       await checkpoint('after_provider_grant', id);
     } catch (err) {
       if (err instanceof CrashSignal) throw err;
-      await failGrant(id, errorText(err), 'grant_error');
+      await giveUp(id, errorText(err), 'grant_error');
       return;
     }
 
@@ -238,13 +245,58 @@ export function createProcessor(deps: WorkerDeps) {
     }
   }
 
-  async function failGrant(id: string, reason: string, kind: 'pre_existing_access' | 'grant_error'): Promise<void> {
+  /**
+   * Stops trying to set a request up. A request left in grant_failed has no expiry, so it must
+   * hold neither access nor a pending invitation: if Lapse may have created either, it is removed
+   * first. If removing fails, the request goes to revoking, where removal is retried for ever.
+   */
+  async function giveUp(
+    id: string,
+    reason: string,
+    kind: 'pre_existing_access' | 'grant_error' | 'invitation_lapsed',
+  ): Promise<void> {
+    const current = await AccessRequest.findById(id);
+    if (!current || (current.status !== 'provisioning' && current.status !== 'awaiting_acceptance')) {
+      await releaseLease(id); // someone else moved it: revoking takes over
+      return;
+    }
+
+    const set = {
+      failureReason: reason,
+      failureKind: kind === 'grant_error' ? 'provider' : 'lapse',
+      lastError: kind === 'grant_error' ? reason : null,
+      nextAttemptAt: null,
+      ...clearLease,
+    };
+    const meta = { reason, kind };
+
+    if (current.grantAttemptedAt) {
+      const target = targetFromRequest(current);
+      try {
+        await withTimeout(deps.getProvider(target.provider).revoke(target), config.providerTimeoutMs, 'revoke');
+      } catch (err) {
+        await move(id, {
+          action: 'grant_abandoned',
+          set: {
+            ...set,
+            lastError: errorText(err),
+            endedBy: { kind: 'system' },
+            endReason: 'access could not be set up',
+          },
+          meta: { ...meta, error: errorText(err) },
+        });
+        return;
+      }
+    }
+
     const moved = await move(id, {
-      action: 'grant_failed',
-      set: { failureReason: reason, lastError: kind === 'grant_error' ? reason : null, nextAttemptAt: null, ...clearLease },
-      meta: { reason, kind },
+      action: kind === 'invitation_lapsed' ? 'invitation_lapsed' : 'grant_failed',
+      set,
+      meta,
     });
-    if (moved) summary.grantFailed += 1;
+    if (!moved) return;
+    if (kind === 'invitation_lapsed') summary.invitationsLapsed += 1;
+    else summary.grantFailed += 1;
   }
 
   // ---------------------------------------------------------------- revoking
@@ -408,14 +460,8 @@ export function createProcessor(deps: WorkerDeps) {
     const lapsed = at.getTime() - invitedAt.getTime() >= config.invitationWindowMs;
     if (withdrawn || lapsed) {
       const reason = withdrawn ? 'The invitation no longer exists' : 'The invitation was not accepted in time';
-      // grant_failed, never straight to a final status: closing it later still revokes
-      // (cancels the invitation), because grantAttemptedAt is set.
-      const moved = await move(id, {
-        action: 'invitation_lapsed',
-        set: { failureReason: reason, nextAttemptAt: null, ...clearLease },
-        meta: { reason },
-      });
-      if (moved) summary.invitationsLapsed += 1;
+      // Cancels the invitation too, so it cannot be accepted after Lapse has given up on it.
+      await giveUp(id, reason, 'invitation_lapsed');
       return;
     }
     await scheduleNextAttempt(id, new Date(at.getTime() + config.invitationPollMs));

@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { loginThrottle } from '../src/middleware/loginThrottle';
 import { User } from '../src/models';
@@ -70,6 +70,18 @@ describe('auth', () => {
   });
 
   describe('login, me and logout', () => {
+    it('answers a malformed body with 400 and keeps it, password and all, out of the log', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const res = await request(createApp())
+        .post('/api/auth/login')
+        .set('Content-Type', 'application/json')
+        .send('{"email":"a@b.co","password":"do-not-log-me",}');
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('invalid_body');
+      expect(log).not.toHaveBeenCalled();
+      log.mockRestore();
+    });
+
     it('sets an httpOnly, SameSite=Lax session cookie', async () => {
       const user = await makeUser();
       const res = await request(app()).post('/api/auth/login').send({ email: user.email, password: PASSWORD });

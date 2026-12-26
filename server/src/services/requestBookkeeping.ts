@@ -35,12 +35,24 @@ export async function releaseLease(id: string | Types.ObjectId): Promise<void> {
  * Written BEFORE the provider is asked to grant. From this moment Lapse may have created
  * access, so everything after (recovery, closing, revoking) must treat it that way.
  * `$min` keeps the earliest time if it was already set by a previous attempt.
+ *
+ * Returns false if the request is no longer provisioning (revoked, or its owner disabled).
+ * The caller must then NOT grant: nothing would record that access was created.
  */
-export async function recordGrantAttempt(id: string | Types.ObjectId, now: Date): Promise<void> {
-  await AccessRequest.updateOne(
+export async function recordGrantAttempt(
+  id: string | Types.ObjectId,
+  now: Date,
+  githubAccountId?: number,
+): Promise<boolean> {
+  const result = await AccessRequest.updateOne(
     { _id: id, status: 'provisioning' },
-    { $min: { grantAttemptedAt: now }, $inc: { 'attempts.grant': 1 } },
+    {
+      $min: { grantAttemptedAt: now },
+      $inc: { 'attempts.grant': 1 },
+      ...(githubAccountId ? { $set: { githubAccountId } } : {}),
+    },
   );
+  return result.matchedCount === 1;
 }
 
 /** Pushes the next look at an awaiting_acceptance request into the future. */

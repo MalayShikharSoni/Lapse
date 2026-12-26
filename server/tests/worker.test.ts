@@ -126,9 +126,70 @@ describe('worker', () => {
       const approver = await makeUser({ role: 'approver' });
       await transitionRequest({ requestId: doc.id as string, action: 'revoke', ...staffActor(approver) });
       await w.tick();
-      expect(w.provider.calls.revoke).toBe(1);
+      expect(w.provider.calls.revoke).toBe(2); // once when giving up, once when closing
       expect(await w.provider.hasAccess(doc.targetKey)).toBe(false);
       expect((await reload(request._id)).status).toBe('revoked');
+    });
+
+    it.each(['revoked', 'its owner is disabled'])(
+      'grants nothing if the request is %s while the worker is checking the provider',
+      async (how) => {
+        const owner = await makeUser();
+        const approver = await makeUser({ role: 'approver' });
+        const request = await makeRequest(owner._id, { status: 'provisioning' });
+        const w = makeWorld({
+          checkpoint: async (point: Checkpoint) => {
+            if (point !== 'after_check') return;
+            await transitionRequest(
+              how === 'revoked'
+                ? { requestId: request.id as string, action: 'revoke', ...staffActor(approver) }
+                : { requestId: request.id as string, action: 'owner_disabled', actor: { kind: 'system' } },
+            );
+          },
+        });
+
+        await w.tick();
+        const doc = await reload(request._id);
+        expect(doc.status).toBe('revoked');
+        expect(w.provider.calls.grant).toBe(0);
+        expect(await w.provider.hasAccess(doc.targetKey)).toBe(false);
+      },
+    );
+
+    /** The grant takes effect, but the answer never arrives. */
+    class LostReply extends SimulatedProvider {
+      override async grant(target: Parameters<SimulatedProvider['grant']>[0]): Promise<never> {
+        await super.grant(target);
+        throw new Error('socket hang up');
+      }
+    }
+
+    it('removes what a failed grant may have created before parking it in grant_failed', async () => {
+      const w = makeWorld({ provider: new LostReply() });
+      const owner = await makeUser();
+      const request = await makeRequest(owner._id, { status: 'provisioning' });
+
+      await w.tick();
+      const doc = await reload(request._id);
+      expect(doc.status).toBe('grant_failed');
+      expect(await w.provider.hasAccess(doc.targetKey)).toBe(false);
+    });
+
+    it('keeps retrying the removal if that cleanup fails too', async () => {
+      const w = makeWorld({ provider: new LostReply().failNext('revoke', 2) });
+      const owner = await makeUser();
+      const request = await makeRequest(owner._id, { status: 'provisioning' });
+
+      await w.tick();
+      let doc = await reload(request._id);
+      expect(doc.status).toBe('revocation_failed');
+      expect(await w.provider.hasAccess(doc.targetKey)).toBe(true);
+
+      w.clock.advance(BASE_CONFIG.revokeBackoffCapMs);
+      await w.tick();
+      doc = await reload(request._id);
+      expect(doc.status).toBe('revoked');
+      expect(await w.provider.hasAccess(doc.targetKey)).toBe(false);
     });
 
     it('lets only one of two workers grant the same request', async () => {
@@ -711,7 +772,7 @@ describe('worker', () => {
       expect(doc.expiresAt).toEqual(new Date(w.clock.now().getTime() + 10 * 60_000));
     });
 
-    it('gives up after the window (grant_failed), and closing it cancels the invitation', async () => {
+    it('gives up after the window (grant_failed) and cancels the invitation, so it cannot be accepted later', async () => {
       const provider = new SimulatedProvider({ inviteOnGrant: true });
       const w = makeWorld({ provider });
       const owner = await makeUser();
@@ -722,14 +783,14 @@ describe('worker', () => {
       await w.tick();
       let doc = await reload(request._id);
       expect(doc).toMatchObject({ status: 'grant_failed', failureReason: 'The invitation was not accepted in time' });
-      expect(await provider.hasAccess(doc.targetKey)).toBe(true); // the invitation is still out there
+      expect(await provider.hasAccess(doc.targetKey)).toBe(false); // the invitation is gone
 
       const approver = await makeUser({ role: 'approver' });
       await transitionRequest({ requestId: request.id as string, action: 'revoke', ...staffActor(approver) });
       await w.tick();
       doc = await reload(request._id);
       expect(doc.status).toBe('revoked');
-      expect(provider.calls.revoke).toBe(1);
+      expect(provider.calls.revoke).toBe(2);
       expect(await provider.hasAccess(doc.targetKey)).toBe(false);
     });
 

@@ -26,6 +26,12 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     });
     return;
   }
+  // Body-parser errors (bad JSON, too large) carry the raw body, passwords included: never log them.
+  const { type, status } = err as { type?: unknown; status?: unknown };
+  if (typeof type === 'string' && typeof status === 'number' && status >= 400 && status < 500) {
+    res.status(status).json({ error: { code: 'invalid_body', message: 'The request body could not be read' } });
+    return;
+  }
   console.error(err);
   res.status(500).json({ error: { code: 'internal_error', message: 'Internal server error' } });
 };

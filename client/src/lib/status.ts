@@ -1,4 +1,4 @@
-import type { RequestSummary, Status } from '../api/types';
+import type { HistoryEvent, RequestSummary, Status } from '../api/types';
 
 /** How a status looks. One accent colour for the interface; these carry meaning, so they are the only others. */
 export type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'working';
@@ -23,7 +23,7 @@ export function isSettled(request: Pick<RequestSummary, 'status' | 'isOpen'>): b
 }
 
 /** A sentence a normal person understands, written for whoever is looking. */
-export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff'): string {
+export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff', events: HistoryEvent[] = []): string {
   const you = viewer === 'owner';
   const github = request.resourceSnapshot.provider === 'github';
   switch (request.status) {
@@ -58,6 +58,11 @@ export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff'
     case 'expired':
       return you ? 'The time ran out and the access was removed.' : 'The time ran out and the access was removed automatically.';
     case 'revoked':
+      // Never say access was removed when Lapse did not remove any.
+      if (events.some((event) => event.action === 'revoke_skipped')) {
+        return 'This request was closed. Lapse never turned access on, so it removed nothing. Any access that was already there is still there.';
+      }
+      if (!request.activatedAt) return 'This request was closed before access was turned on. Anything already set up was removed.';
       return 'The access was ended early and has been removed.';
   }
 }

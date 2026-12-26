@@ -58,12 +58,19 @@ export function describeEvent(event: HistoryEvent, viewer: HistoryViewer): Histo
         detail: viewer.isStaff ? reason : undefined,
         tone: 'danger',
       };
+    case 'grant_abandoned':
+      return {
+        title: 'Could not turn access on. Removing anything left behind.',
+        by,
+        detail: viewer.isStaff ? reason : undefined,
+        tone: 'danger',
+      };
     case 'retry':
       return { title: 'Tried again', by, tone: 'neutral' };
     case 'expire':
       return { title: 'Time ran out, removing access', by, tone: 'neutral' };
     case 'revoke':
-      return { title: 'Access ended early', by, detail: reason, tone: 'neutral' };
+      return { title: event.fromStatus === 'active' ? 'Access ended early' : 'Request closed', by, detail: reason, tone: 'neutral' };
     case 'owner_disabled':
       return { title: 'The account was turned off, removing access', by, tone: 'neutral' };
     case 'revoke_completed':

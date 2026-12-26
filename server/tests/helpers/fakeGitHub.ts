@@ -51,6 +51,13 @@ export function makeFakeGitHub(repo = { owner: 'acme', name: 'secret-repo' }) {
     beforeRequest: undefined as undefined | ((req: RecordedRequest) => void),
   };
   const requests: RecordedRequest[] = [];
+  // Every login exists unless listed in unknownUsers; ids are handed out when first asked for.
+  const ids = new Map<string, number>();
+  let nextUserId = 5000;
+  const idOf = (login: string) => {
+    if (!ids.has(login)) ids.set(login, nextUserId++);
+    return ids.get(login) as number;
+  };
 
   const json = (status: number, body?: unknown, headers: Record<string, string> = {}) =>
     new Response(body === undefined ? null : JSON.stringify(body), {
@@ -89,6 +96,17 @@ export function makeFakeGitHub(repo = { owner: 'acme', name: 'secret-repo' }) {
       return error(403, 'API rate limit exceeded', { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1700000000' });
     }
     if (recorded.authorization !== `Bearer ${state.validToken}`) return error(401, 'Bad credentials');
+
+    const byName = /^\/users\/([^/]+)$/.exec(url.pathname);
+    if (byName) {
+      const login = decodeURIComponent(byName[1] as string).toLowerCase();
+      return state.unknownUsers.has(login) ? error(404, 'Not Found') : json(200, { id: idOf(login), login });
+    }
+    const byId = /^\/user\/(\d+)$/.exec(url.pathname);
+    if (byId) {
+      const found = [...ids].find(([, id]) => id === Number(byId[1]));
+      return found ? json(200, { id: found[1], login: found[0] }) : error(404, 'Not Found');
+    }
 
     const base = `/repos/${repo.owner}/${repo.name}`;
     if (!url.pathname.startsWith(base)) return error(404, 'Not Found');
@@ -161,6 +179,14 @@ export function makeFakeGitHub(repo = { owner: 'acme', name: 'secret-repo' }) {
       if (index === -1) throw new Error(`no invitation for ${login}`);
       state.invitations.splice(index, 1);
       state.collaborators.add(key);
+    },
+    /** The person renames their account: access and invitations follow, the old name stops existing. */
+    rename(from: string, to: string) {
+      ids.set(to, idOf(from));
+      ids.delete(from);
+      state.unknownUsers.add(from);
+      if (state.collaborators.delete(from)) state.collaborators.add(to);
+      for (const invitation of state.invitations) if (invitation.login === from) invitation.login = to;
     },
     /** Someone already has access that Lapse did not give. */
     seedCollaborator(login: string) {

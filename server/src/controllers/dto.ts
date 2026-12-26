@@ -39,12 +39,12 @@ function personRef(value: unknown): PersonRef | null {
 /**
  * Error text from the outside system (a GitHub message, a timeout) is for approvers and admins. A
  * requester still sees the plain reasons Lapse writes itself, such as "The invitation was not accepted
- * in time". A grant error is stored in both `failureReason` and `lastError`, which is how it is recognised.
+ * in time". `failureKind` records which of the two it is.
  */
 function visibleFailureReason(request: HydratedDocument<AccessRequestAttrs>, privileged: boolean): string | null {
   const reason = request.failureReason ?? null;
   if (privileged || !reason) return reason;
-  return reason === request.lastError ? null : reason;
+  return request.failureKind === 'lapse' ? reason : null;
 }
 
 function visibleMeta(meta: unknown, privileged: boolean): unknown {

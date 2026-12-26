@@ -163,6 +163,35 @@ describe('the worker with the GitHub provider (fake GitHub)', () => {
     });
   });
 
+  describe('a renamed account', () => {
+    it('is still removed when the access ends', async () => {
+      const w = setup();
+      w.gh.state.addDirectly = true;
+      const owner = await makeUser();
+      const request = await githubRequest(owner._id, { status: 'provisioning', durationMinutes: 1 });
+      await w.tick();
+      expect((await reload(request._id)).githubAccountId).toBeTruthy();
+
+      w.gh.rename('alice', 'alice-renamed');
+      w.clock.advance(61_000);
+      await w.tick();
+      expect((await reload(request._id)).status).toBe('expired');
+      expect(w.gh.has('alice-renamed')).toBe(false);
+    });
+
+    it('without a saved id is never reported as removed', async () => {
+      const w = setup();
+      const owner = await makeUser();
+      const request = await expiredGrant(owner._id, w.clock.now());
+      w.gh.seedCollaborator('alice');
+      w.gh.rename('alice', 'alice-renamed');
+
+      await w.tick();
+      expect((await reload(request._id)).status).toBe('revocation_failed');
+      expect(w.gh.has('alice-renamed')).toBe(true);
+    });
+  });
+
   describe('revoking', () => {
     it('removes the collaborator when the access expires', async () => {
       const w = setup();

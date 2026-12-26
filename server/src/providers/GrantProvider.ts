@@ -23,6 +23,8 @@ export interface GrantTarget {
   provider: ProviderName;
   providerConfig: Record<string, unknown>;
   githubUsername?: string;
+  /** Durable account id, once known. Takes precedence over the username. */
+  githubAccountId?: number;
 }
 
 export interface GrantProvider {
@@ -33,7 +35,7 @@ export interface GrantProvider {
    * refuse: nothing has been changed in the outside system, so the request is not marked as
    * attempted and a later close will not call revoke.
    */
-  preflight?(target: GrantTarget): Promise<void>;
+  preflight?(target: GrantTarget): Promise<{ accountId?: number } | void>;
   /** Idempotent. Resolves to the state after granting: `active`, or `invited`. */
   grant(target: GrantTarget): Promise<Exclude<AccessState, { state: 'none' }>>;
   /** Idempotent. Resolves when the target no longer has access or an invitation. */
@@ -45,6 +47,7 @@ interface TargetSource {
   id?: string | undefined;
   targetKey: string;
   githubUsername?: string | null | undefined;
+  githubAccountId?: number | null | undefined;
   resourceSnapshot?: {
     provider: string;
     providerConfig?: unknown;
@@ -61,5 +64,6 @@ export function targetFromRequest(request: TargetSource): GrantTarget {
     provider: snapshot.provider as ProviderName,
     providerConfig: JSON.parse(JSON.stringify(snapshot.providerConfig ?? {})) as Record<string, unknown>,
     ...(request.githubUsername ? { githubUsername: request.githubUsername } : {}),
+    ...(request.githubAccountId ? { githubAccountId: request.githubAccountId } : {}),
   };
 }

@@ -30,6 +30,21 @@ describe('status wording', () => {
   });
 });
 
+describe('wording for a request that was closed', () => {
+  const activatedAt = '2026-06-01T12:00:00Z';
+
+  it('never says access was removed when Lapse removed nothing', () => {
+    const text = explainStatus(makeRequest({ status: 'revoked' }), 'staff', [makeEvent({ action: 'revoke_skipped' })]);
+    expect(text).toMatch(/removed nothing/);
+    expect(text).not.toMatch(/has been removed/);
+  });
+
+  it('tells access that was on apart from access that never was', () => {
+    expect(explainStatus(makeRequest({ status: 'revoked', activatedAt }), 'owner')).toMatch(/ended early/);
+    expect(explainStatus(makeRequest({ status: 'revoked' }), 'owner')).toMatch(/before access was turned on/);
+  });
+});
+
 describe('how often the page looks again', () => {
   const now = Date.parse('2026-06-01T12:00:00Z');
   const req = (status: Parameters<typeof makeRequest>[0] = {}) => makeRequest(status);

@@ -100,7 +100,11 @@ describe('GitHub provider (against a fake GitHub)', () => {
       gh.state.deleteMissingStatus = 404;
       await expect(make(gh).revoke(target())).resolves.toBeUndefined();
       const paths = gh.requests.map((r) => `${r.method} ${r.path.split('?')[0]}`);
-      expect(paths.slice(0, 2)).toEqual(['DELETE /repos/acme/secret-repo/collaborators/alice', 'GET /repos/acme/secret-repo']);
+      expect(paths.slice(0, 3)).toEqual([
+        'GET /users/alice',
+        'DELETE /repos/acme/secret-repo/collaborators/alice',
+        'GET /repos/acme/secret-repo',
+      ]);
     });
 
     it('revoke: a token that can see the repo but not manage it is a failure', async () => {

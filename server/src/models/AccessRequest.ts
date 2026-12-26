@@ -32,6 +32,8 @@ const accessRequestSchema = new Schema(
       _id: false,
     },
     githubUsername: { type: String },
+    // GitHub's numeric account id, saved with grantAttemptedAt. A username can change; this cannot.
+    githubAccountId: Number,
     reason: { type: String, required: true, trim: true },
     durationMinutes: { type: Number, required: true, min: 1 },
 
@@ -63,6 +65,8 @@ const accessRequestSchema = new Schema(
     // Set (and saved) BEFORE the provider is called. Proof that Lapse may have created access.
     grantAttemptedAt: Date,
     failureReason: String,
+    // Who wrote failureReason: 'provider' text is for approvers and admins only.
+    failureKind: { type: String, enum: ['provider', 'lapse'] },
 
     attempts: {
       grant: { type: Number, default: 0 },

@@ -20,6 +20,7 @@ export const ACTIONS = [
   'grant_failed',
   'invitation_accepted',
   'invitation_lapsed',
+  'grant_abandoned',
   'expire',
   'revoke',
   'retry',
@@ -77,6 +78,9 @@ export const RULES: readonly Rule[] = [
   { from: 'awaiting_acceptance', action: 'invitation_accepted', to: 'active', who: ['system'] },
   { from: 'awaiting_acceptance', action: 'invitation_lapsed', to: 'grant_failed', who: ['system'] },
   { from: 'grant_failed', action: 'retry', to: 'provisioning', who: APPROVERS },
+  // Setting up failed and what may have been created could not be removed: keep retrying the removal.
+  { from: 'provisioning', action: 'grant_abandoned', to: 'revoking', who: ['system'], setsIntent: 'revoke' },
+  { from: 'awaiting_acceptance', action: 'grant_abandoned', to: 'revoking', who: ['system'], setsIntent: 'revoke' },
 
   // --- Ending access: every path goes through `revoking`, never straight to a final status ---
   { from: 'active', action: 'expire', to: 'revoking', who: ['system'], setsIntent: 'expiry' },

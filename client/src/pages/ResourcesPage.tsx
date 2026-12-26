@@ -96,7 +96,7 @@ export function ResourcesPage() {
                 {confirmOff === resource.id ? (
                   <div className={styles.confirm}>
                     <p>
-                      Turn off <strong>{resource.name}</strong>? Nobody will be able to ask for it. Access already given, and requests already waiting, carry on as they are.
+                      Turn off <strong>{resource.name}</strong>? Nobody will be able to ask for it. Access already given carries on. Requests still waiting cannot be approved while it is off.
                     </p>
                     <div className={styles.row}>
                       <Button variant="danger" busy={busy === resource.id} onClick={() => void setActive(resource, false)}>

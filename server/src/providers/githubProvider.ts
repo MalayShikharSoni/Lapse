@@ -103,7 +103,7 @@ export class GitHubProvider implements GrantProvider {
     const username = this.usernameOf(target);
     this.refuseOwner(cfg, username);
     const ctx = this.begin();
-    return this.scrubbed(ctx, () => this.stateOf(cfg, username, ctx));
+    return this.scrubbed(ctx, async () => this.stateOf(cfg, await this.currentLogin(target, username, ctx), ctx));
   }
 
   async grant(target: GrantTarget): Promise<Exclude<AccessState, { state: 'none' }>> {
@@ -111,7 +111,7 @@ export class GitHubProvider implements GrantProvider {
     const username = this.usernameOf(target);
     this.refuseOwner(cfg, username);
     const ctx = this.begin();
-    return this.scrubbed(ctx, () => this.doGrant(cfg, username, ctx));
+    return this.scrubbed(ctx, async () => this.doGrant(cfg, await this.currentLogin(target, username, ctx), ctx));
   }
 
   private async doGrant(cfg: RepoConfig, username: string, ctx: Context): Promise<Exclude<AccessState, { state: 'none' }>> {
@@ -142,9 +142,37 @@ export class GitHubProvider implements GrantProvider {
     const cfg = this.configOf(target);
     const username = this.usernameOf(target);
     // The owner cannot be removed, and Lapse never added them: nothing to undo.
-    if (username.toLowerCase() === cfg.owner.toLowerCase()) return;
+    if (!target.githubAccountId && username.toLowerCase() === cfg.owner.toLowerCase()) return;
     const ctx = this.begin();
-    return this.scrubbed(ctx, () => this.doRevoke(cfg, username, ctx));
+    return this.scrubbed(ctx, async () => {
+      // An account that cannot be found is a failure, never "already gone": access follows a
+      // renamed account, while its old name answers 404 like someone who has no access.
+      const { login } = await this.account(target.githubAccountId ?? username, ctx);
+      if (login.toLowerCase() === cfg.owner.toLowerCase()) return;
+      await this.doRevoke(cfg, login, ctx);
+    });
+  }
+
+  /** The account's name today. Without a saved id, the name on the request is all there is. */
+  private async currentLogin(target: GrantTarget, username: string, ctx: Context): Promise<string> {
+    return target.githubAccountId ? (await this.account(target.githubAccountId, ctx)).login : username;
+  }
+
+  /** Looks an account up by durable id (number) or by username (string). Throws if there is none. */
+  private async account(who: number | string, ctx: Context): Promise<{ id: number; login: string }> {
+    const path = typeof who === 'number' ? `/user/${who}` : `/users/${encodeURIComponent(who)}`;
+    const reply = await this.send('GET', path, ctx);
+    if (reply.status === 404) {
+      const name = typeof who === 'number' ? `account ${who}` : `"${who}"`;
+      throw new GitHubError(
+        'user_not_found',
+        `GitHub user ${name} was not found (renamed or deleted?); check the repository's collaborators by hand`,
+        404,
+      );
+    }
+    const { id, login } = (reply.body ?? {}) as { id?: unknown; login?: unknown };
+    if (reply.status !== 200 || typeof id !== 'number' || typeof login !== 'string') throw this.unexpected('GET', reply);
+    return { id, login };
   }
 
   private async doRevoke(cfg: RepoConfig, username: string, ctx: Context): Promise<void> {
@@ -233,11 +261,17 @@ export class GitHubProvider implements GrantProvider {
   }
 
   /** Called by the worker before it records that a grant was attempted: a refusal here changes nothing at GitHub. */
-  async preflight(target: GrantTarget): Promise<void> {
+  async preflight(target: GrantTarget): Promise<{ accountId: number }> {
     const cfg = this.configOf(target);
-    this.refuseOwner(cfg, this.usernameOf(target));
+    const username = this.usernameOf(target);
+    this.refuseOwner(cfg, username);
     const ctx = this.begin();
-    return this.scrubbed(ctx, () => this.enforcePermissionPolicy(cfg, ctx));
+    return this.scrubbed(ctx, async () => {
+      await this.enforcePermissionPolicy(cfg, ctx);
+      const account = await this.account(target.githubAccountId ?? username, ctx);
+      this.refuseOwner(cfg, account.login);
+      return { accountId: account.id };
+    });
   }
 
   private async invitations(cfg: RepoConfig, ctx: Context): Promise<Invitation[]> {
