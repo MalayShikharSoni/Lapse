@@ -1,7 +1,9 @@
 import { HttpError } from '../middleware/errorHandler';
-import { AccessRequest } from '../models';
+import { AccessRequest, runAsTransition } from '../models';
 import { isTerminal } from '../domain/statuses';
 import { resolveTransition, type Action, type Actor } from '../domain/transitions';
+
+const RESERVED_FIELDS = ['status', 'isOpen', 'events', 'revokeIntent', 'endedAt'];
 
 export interface TransitionRequestInput {
   requestId: string;
@@ -40,34 +42,44 @@ export async function transitionRequest(input: TransitionRequestInput) {
     throw new HttpError(status, result.reason, result.message);
   }
 
+  // `set` is for extra fields only. It must not be able to override what the state machine decided.
+  const reserved = Object.keys(input.set ?? {}).filter((key) => RESERVED_FIELDS.includes(key.split('.')[0] ?? ''));
+  if (reserved.length > 0) {
+    throw new Error(`transitionRequest: "set" may not contain ${reserved.join(', ')}`);
+  }
+
   const now = new Date();
   const $set: Record<string, unknown> = {
+    ...(input.set ?? {}),
     status: result.to,
     isOpen: result.isOpen,
     ...(result.revokeIntent ? { revokeIntent: result.revokeIntent } : {}),
     ...(isTerminal(result.to) ? { endedAt: now } : {}),
-    ...(input.set ?? {}),
   };
 
-  const updated = await AccessRequest.findOneAndUpdate(
-    { _id: current._id, status: current.status },
-    {
-      $set,
-      $push: {
-        events: {
-          at: now,
-          actor:
-            input.actor.kind === 'system'
-              ? { kind: 'system' }
-              : { kind: 'user', userId: input.actorUserId },
-          action: input.action,
-          fromStatus: current.status,
-          toStatus: result.to,
-          meta: input.meta ?? {},
+  // The filter on the status we read is what makes concurrent changes safe: of two
+  // people approving at once, exactly one update matches; the other gets null.
+  const updated = await runAsTransition(() =>
+    AccessRequest.findOneAndUpdate(
+      { _id: current._id, status: current.status },
+      {
+        $set,
+        $push: {
+          events: {
+            at: now,
+            actor:
+              input.actor.kind === 'system'
+                ? { kind: 'system' }
+                : { kind: 'user', userId: input.actorUserId },
+            action: input.action,
+            fromStatus: current.status,
+            toStatus: result.to,
+            meta: input.meta ?? {},
+          },
         },
       },
-    },
-    { new: true },
+      { new: true },
+    ),
   );
   if (!updated) {
     throw new HttpError(409, 'state_changed', 'The request changed while you were working on it');

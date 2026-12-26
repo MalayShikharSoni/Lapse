@@ -55,3 +55,15 @@ The second plan fixed these but added a new problem. Closing a failed request co
 **How I verified it:** signed up with role "admin" and got requester, tried to disable the last admin and got 409
 
 **Outcome:** tests passing.
+
+## 5. Resources and request approval
+
+**What I asked:** Build the resource catalog and request workflow, with only one winner when two people approve together.
+
+**How Code0 helped:** It made every status change go through one helper, enforced by the model and a test.
+
+**What was wrong or missing:** It marked the resource task complete before its tests existed, then reported that itself. The tests were added and run afterwards.
+
+**How I verified it:** ran and checked
+
+**Outcome:** tests passing.

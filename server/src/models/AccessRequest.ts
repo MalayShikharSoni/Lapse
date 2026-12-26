@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { model, Schema, type InferSchemaType } from 'mongoose';
 import { STATUSES, isOpenStatus, type Status } from '../domain/statuses';
 import { PROVIDERS } from './Resource';
@@ -87,9 +88,67 @@ accessRequestSchema.index({ requester: 1, createdAt: -1 });
 accessRequestSchema.index({ needsAttention: 1 });
 
 // Keeps isOpen from drifting when a document is created or saved. State changes made
-// with findOneAndUpdate bypass hooks and must set isOpen themselves (see transitions.ts).
+// with findOneAndUpdate bypass this hook and must set isOpen themselves; the only code
+// that does is transitionRequest (see below).
 accessRequestSchema.pre('validate', function (next) {
   this.isOpen = isOpenStatus(this.status as Status);
+  next();
+});
+
+/**
+ * Status changes happen in exactly one place: `transitionRequest`. To make that a
+ * rule the database layer enforces rather than a habit, any update that touches
+ * `status` or `isOpen` is refused unless it runs inside `runAsTransition`, and
+ * only transitionRequest calls that (a test checks it).
+ */
+const transitionContext = new AsyncLocalStorage<true>();
+
+/**
+ * Mongoose queries run when awaited, not when created, so the await has to
+ * happen inside the context: hence `await fn()` in an async function.
+ */
+export function runAsTransition<T>(fn: () => PromiseLike<T>): Promise<T> {
+  return transitionContext.run(true, async () => await fn());
+}
+
+const GUARDED_FIELDS = ['status', 'isOpen'];
+
+function touchesGuardedField(update: unknown): boolean {
+  if (Array.isArray(update)) return true; // pipeline-style updates cannot be inspected: refuse
+  if (!update || typeof update !== 'object') return false;
+  return Object.entries(update).some(([key, value]) => {
+    if (GUARDED_FIELDS.includes(key)) return true; // replacement document or bare field
+    if (key.startsWith('$') && value && typeof value === 'object') {
+      return Object.keys(value).some((field) => GUARDED_FIELDS.includes(field));
+    }
+    return false;
+  });
+}
+
+const REFUSAL =
+  'Request status may only be changed through transitionRequest (services/requestTransition.ts)';
+
+accessRequestSchema.pre(
+  ['findOneAndUpdate', 'findOneAndReplace', 'updateOne', 'updateMany', 'replaceOne'],
+  function (next) {
+    const update = (this as unknown as { getUpdate(): unknown }).getUpdate();
+    if (touchesGuardedField(update) && transitionContext.getStore() !== true) {
+      next(new Error(REFUSAL));
+      return;
+    }
+    next();
+  },
+);
+
+accessRequestSchema.pre('bulkWrite', function (next) {
+  next(new Error('bulkWrite is not allowed on requests; use transitionRequest or targeted updates'));
+});
+
+accessRequestSchema.pre('save', function (next) {
+  if (!this.isNew && (this.isModified('status') || this.isModified('isOpen'))) {
+    next(new Error(REFUSAL));
+    return;
+  }
   next();
 });
 

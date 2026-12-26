@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../../src/app';
 import type { Role } from '../../src/domain/roles';
-import { AccessRequest, User } from '../../src/models';
+import { AccessRequest, Resource, User } from '../../src/models';
 
 export const PASSWORD = 'correct-horse-battery';
 
@@ -20,6 +20,29 @@ export async function makeUser(
     isDisabled: overrides.isDisabled ?? false,
     passwordHash: await bcrypt.hash(PASSWORD, 4),
     ...(overrides.githubUsername ? { githubUsername: overrides.githubUsername } : {}),
+  });
+}
+
+export async function makeResource(
+  overrides: Partial<{
+    name: string;
+    provider: 'simulated' | 'github';
+    providerConfig: Record<string, unknown>;
+    maxDurationMinutes: number;
+    isActive: boolean;
+  }> = {},
+) {
+  counter += 1;
+  const provider = overrides.provider ?? 'simulated';
+  return Resource.create({
+    name: overrides.name ?? `Resource ${counter}`,
+    description: 'A test resource',
+    maxDurationMinutes: overrides.maxDurationMinutes ?? 240,
+    provider,
+    providerConfig:
+      overrides.providerConfig ??
+      (provider === 'github' ? { owner: 'acme', repo: 'secret-repo', permission: 'push' } : {}),
+    isActive: overrides.isActive ?? true,
   });
 }
 

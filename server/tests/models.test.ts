@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { AccessRequest, AuditEvent, Resource, User } from '../src/models';
+import { AccessRequest, AuditEvent, Resource, User, runAsTransition } from '../src/models';
 import { clearTestDb, startTestDb, stopTestDb } from './helpers/db';
 
 function requestFor(targetKey: string, overrides: Record<string, unknown> = {}) {
@@ -74,7 +74,9 @@ describe('models', () => {
 
     it('frees the target once an atomic update closes the request', async () => {
       const first = await AccessRequest.create(requestFor('simulated:r/u'));
-      await AccessRequest.findOneAndUpdate({ _id: first._id, status: 'pending' }, { status: 'rejected', isOpen: false });
+      await runAsTransition(() =>
+        AccessRequest.findOneAndUpdate({ _id: first._id, status: 'pending' }, { status: 'rejected', isOpen: false }),
+      );
       await expect(AccessRequest.create(requestFor('simulated:r/u'))).resolves.toBeDefined();
     });
   });
@@ -103,22 +105,24 @@ describe('models', () => {
   describe('AccessRequest events', () => {
     it('can be pushed in the same atomic update as the status change', async () => {
       const doc = await AccessRequest.create(requestFor('k5'));
-      const updated = await AccessRequest.findOneAndUpdate(
-        { _id: doc._id, status: 'pending' },
-        {
-          $set: { status: 'provisioning', isOpen: true },
-          $push: {
-            events: {
-              at: new Date(),
-              actor: { kind: 'system' },
-              action: 'approve',
-              fromStatus: 'pending',
-              toStatus: 'provisioning',
-              meta: {},
+      const updated = await runAsTransition(() =>
+        AccessRequest.findOneAndUpdate(
+          { _id: doc._id, status: 'pending' },
+          {
+            $set: { status: 'provisioning', isOpen: true },
+            $push: {
+              events: {
+                at: new Date(),
+                actor: { kind: 'system' },
+                action: 'approve',
+                fromStatus: 'pending',
+                toStatus: 'provisioning',
+                meta: {},
+              },
             },
           },
-        },
-        { new: true },
+          { new: true },
+        ),
       );
       expect(updated?.status).toBe('provisioning');
       expect(updated?.events).toHaveLength(1);
@@ -127,10 +131,12 @@ describe('models', () => {
 
     it('does not apply when the expected status no longer matches', async () => {
       const doc = await AccessRequest.create(requestFor('k6', { status: 'rejected' }));
-      const updated = await AccessRequest.findOneAndUpdate(
-        { _id: doc._id, status: 'pending' },
-        { $set: { status: 'provisioning' }, $push: { events: { action: 'approve', actor: { kind: 'system' } } } },
-        { new: true },
+      const updated = await runAsTransition(() =>
+        AccessRequest.findOneAndUpdate(
+          { _id: doc._id, status: 'pending' },
+          { $set: { status: 'provisioning' }, $push: { events: { action: 'approve', actor: { kind: 'system' } } } },
+          { new: true },
+        ),
       );
       expect(updated).toBeNull();
       const stored = await AccessRequest.findById(doc._id);
