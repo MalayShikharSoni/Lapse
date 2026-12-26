@@ -18,6 +18,10 @@ const MESSAGES: Record<string, string> = {
   requester_disabled: 'The person who made this request has been turned off, so it cannot be approved.',
   state_changed: 'This request just changed while you were looking at it. We have refreshed it. Please check and try again.',
   duration_too_long: 'That is longer than this resource allows. Pick a shorter time.',
+  last_admin: 'There must always be at least one enabled admin, so this change is not allowed. Make someone else an admin first.',
+  name_taken: 'A resource with that name already exists. Choose a different name.',
+  github_unverified:
+    'We could not check this repository with GitHub, so we cannot be sure the permission would really be enforced. Check the owner and repository name, and that the GitHub access token Lapse uses can see this repository, then try again.',
 };
 
 export function friendlyError(err: unknown, fallback = 'Something went wrong on our side. Please try again in a moment.'): string {

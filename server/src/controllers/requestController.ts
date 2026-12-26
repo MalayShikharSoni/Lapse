@@ -63,6 +63,6 @@ export async function retryHandler(req: Request, res: Response): Promise<void> {
 }
 
 export async function listAuditHandler(req: Request, res: Response): Promise<void> {
-  const { events, total, page, limit } = await listAudit(req.query as unknown as AuditQuery);
-  res.json({ events: events.map(toAuditEventDto), total, page, limit });
+  const { events, total, page, limit, names } = await listAudit(req.query as unknown as AuditQuery);
+  res.json({ events: events.map((event) => toAuditEventDto(event, names)), total, page, limit });
 }

@@ -4,11 +4,13 @@ import { api, ApiError, serverNow } from '../api/client';
 import type { RequestDetail, Status } from '../api/types';
 import { useUser } from '../auth/AuthContext';
 import { Countdown } from '../components/Countdown';
+import { GithubAccess } from '../components/GithubAccess';
 import { RequestActions } from '../components/RequestActions';
 import { StatusBadge } from '../components/StatusBadge';
 import { Banner, ErrorState, Loading } from '../components/States';
 import { Timeline } from '../components/Timeline';
 import { useLiveData } from '../hooks/useLiveData';
+import { homeFor, isStaffRole } from '../lib/access';
 import { formatMinutes, friendlyError } from '../lib/errors';
 import { availableActions, hasAnyAction, isOwner, isStaff } from '../lib/permissions';
 import { explainStatus, pollDelayMs, STATUS_LABEL } from '../lib/status';
@@ -52,8 +54,8 @@ function RequestDetailView({ id }: { id: string }) {
     const missing = live.error instanceof ApiError && live.error.code === 'not_found';
     return (
       <div>
-        <Link to="/requests" className={page.back}>
-          ← My requests
+        <Link to={homeFor(user.role)} className={page.back}>
+          ← {isStaffRole(user.role) ? 'Approvals' : 'My requests'}
         </Link>
         <ErrorState
           title={missing ? 'We could not find that request' : 'We could not load this request'}
@@ -74,8 +76,8 @@ function RequestDetailView({ id }: { id: string }) {
 
   return (
     <div className={page.stack}>
-      <Link to="/requests" className={page.back}>
-        ← My requests
+      <Link to={staff && !owner ? '/approvals' : '/requests'} className={page.back}>
+        ← {staff && !owner ? 'Approvals' : 'My requests'}
       </Link>
 
       <div className={styles.title}>
@@ -136,17 +138,11 @@ function RequestDetailView({ id }: { id: string }) {
             </div>
           ) : null}
           {github ? (
-            <div>
-              <dt>Repository</dt>
+            <div className={page.wide}>
+              <dt>GitHub access</dt>
               <dd>
-                {resource.providerConfig.owner}/{resource.providerConfig.repo}
+                <GithubAccess repo={resource.providerConfig} account={request.githubUsername} />
               </dd>
-            </div>
-          ) : null}
-          {github ? (
-            <div>
-              <dt>GitHub account</dt>
-              <dd>{request.githubUsername ?? 'Not set'}</dd>
             </div>
           ) : null}
           <div>

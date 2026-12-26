@@ -1,0 +1,108 @@
+.card {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.disabled {
+  background: var(--bg);
+}
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.who {
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.email,
+.meta,
+.note {
+  font-size: 0.9375rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.you {
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.role {
+  flex: none;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: var(--neutral-soft);
+  color: var(--neutral);
+}
+
+.approver {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.admin {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.off {
+  color: var(--danger);
+}
+
+.roleBox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 24rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+@media (max-width: 519px) {
+  .row > * {
+    flex: 1 1 100%;
+  }
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem;
+  background: var(--danger-soft);
+  border: 1px solid #e7b4ae;
+  border-radius: var(--radius);
+}
+
+.confirm ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}

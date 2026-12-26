@@ -15,7 +15,7 @@ export function SignupPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (user) return <Navigate to="/requests" replace />;
+  if (user) return <Navigate to="/" replace />;
 
   const tooShort = password.length > 0 && password.length < 8;
 

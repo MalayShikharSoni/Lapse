@@ -4,6 +4,7 @@ import type { AccessRequestAttrs } from '../models/AccessRequest';
 import type { AuditEventAttrs } from '../models/AuditEvent';
 import type { ResourceAttrs } from '../models/Resource';
 import type { UserAttrs } from '../models/User';
+import type { AuditNames } from '../services/auditQueryService';
 
 export function toResourceDto(resource: HydratedDocument<ResourceAttrs>) {
   return {
@@ -108,14 +109,26 @@ export function toRequestDto(
   };
 }
 
-export function toAuditEventDto(event: HydratedDocument<AuditEventAttrs>) {
+export function toAuditEventDto(event: HydratedDocument<AuditEventAttrs>, names?: AuditNames) {
+  const actorId = event.actor?.userId ? String(event.actor.userId) : null;
+  const entityName =
+    event.entityType === 'user'
+      ? (names?.users.get(event.entityId)?.name ?? null)
+      : event.entityType === 'resource'
+        ? (names?.resources.get(event.entityId) ?? null)
+        : null;
   return {
     id: event.id as string,
     at: event.at,
-    actor: { kind: event.actor?.kind, userId: event.actor?.userId ? String(event.actor.userId) : null },
+    actor: {
+      kind: event.actor?.kind,
+      userId: actorId,
+      name: actorId ? (names?.users.get(actorId)?.name ?? null) : null,
+    },
     action: event.action,
     entityType: event.entityType,
     entityId: event.entityId,
+    entityName,
     meta: event.meta,
   };
 }

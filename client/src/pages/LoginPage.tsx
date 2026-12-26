@@ -10,7 +10,7 @@ import styles from './AuthPage.module.css';
 export function LoginPage() {
   const { user, signIn } = useAuth();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/requests';
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);

@@ -7,29 +7,14 @@ import { Button } from '../components/Button';
 import { SelectField, TextArea, TextField } from '../components/Field';
 import { Banner, EmptyState, ErrorState, Loading } from '../components/States';
 import { useLiveData } from '../hooks/useLiveData';
+import { splitMinutes, UNIT_MINUTES, type Unit } from '../lib/duration';
 import { formatMinutes, friendlyError } from '../lib/errors';
+import { GITHUB_NAME } from '../lib/github';
+import { GithubAccess } from '../components/GithubAccess';
 import page from './Page.module.css';
 import styles from './NewRequestPage.module.css';
 
-type Unit = 'minutes' | 'hours' | 'days';
-const UNIT_MINUTES: Record<Unit, number> = { minutes: 1, hours: 60, days: 60 * 24 };
 const PRESETS = [15, 60, 240, 60 * 24];
-const GITHUB_NAME = /^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/;
-
-const PERMISSION_WORDS: Record<string, string> = {
-  pull: 'read-only access',
-  triage: 'triage access (manage issues and pull requests)',
-  push: 'read and write access',
-  maintain: 'maintainer access',
-  admin: 'full admin access',
-};
-
-/** A number of minutes as the biggest unit that divides it evenly: 120 -> 2 hours. */
-function splitMinutes(minutes: number): { amount: string; unit: Unit } {
-  if (minutes % UNIT_MINUTES.days === 0) return { amount: String(minutes / UNIT_MINUTES.days), unit: 'days' };
-  if (minutes % UNIT_MINUTES.hours === 0) return { amount: String(minutes / UNIT_MINUTES.hours), unit: 'hours' };
-  return { amount: String(minutes), unit: 'minutes' };
-}
 
 export function NewRequestPage() {
   const user = useUser();
@@ -129,11 +114,8 @@ export function NewRequestPage() {
 
       {resource?.provider === 'github' ? (
         <Banner tone="info" title="This is a GitHub repository">
-          If it is approved, GitHub sends {PERMISSION_WORDS[resource.providerConfig.permission ?? ''] ?? 'access'} to{' '}
-          <strong>
-            {resource.providerConfig.owner}/{resource.providerConfig.repo}
-          </strong>{' '}
-          as an invitation. You need to accept it. Your time starts when you do.
+          <GithubAccess repo={resource.providerConfig} account={githubTrim || null} />
+          <p>If it is approved, GitHub sends this as an invitation. You need to accept it, and your time starts when you do.</p>
         </Banner>
       ) : null}
 

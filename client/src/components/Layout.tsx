@@ -1,6 +1,9 @@
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useAuth, useUser } from '../auth/AuthContext';
+import { useQueueBadge } from '../hooks/useQueueBadge';
+import { homeFor, isStaffRole, navFor } from '../lib/access';
 import { Button } from './Button';
+import { NavMenu } from './NavMenu';
 import styles from './Layout.module.css';
 
 const ROLE_LABEL = { requester: 'Requester', approver: 'Approver', admin: 'Admin' } as const;
@@ -9,6 +12,7 @@ const ROLE_LABEL = { requester: 'Requester', approver: 'Approver', admin: 'Admin
 export function Layout() {
   const user = useUser();
   const { signOut } = useAuth();
+  const badge = useQueueBadge(user.id, isStaffRole(user.role));
 
   return (
     <div className={styles.shell}>
@@ -17,9 +21,9 @@ export function Layout() {
       </a>
       <header className={styles.header}>
         <div className={styles.bar}>
-          <NavLink to="/requests" className={styles.brand}>
+          <Link to={homeFor(user.role)} className={styles.brand}>
             Lapse
-          </NavLink>
+          </Link>
           <div className={styles.who}>
             <span className={styles.name} title={user.email}>
               {user.name}
@@ -30,14 +34,7 @@ export function Layout() {
             </Button>
           </div>
         </div>
-        <nav className={styles.nav} aria-label="Main">
-          <NavLink to="/requests" end className={({ isActive }) => (isActive ? styles.active : styles.link)}>
-            My requests
-          </NavLink>
-          <NavLink to="/requests/new" className={({ isActive }) => (isActive ? styles.active : styles.link)}>
-            New request
-          </NavLink>
-        </nav>
+        <NavMenu items={navFor(user.role)} badge={badge} />
       </header>
       <main id="main" className={styles.main}>
         <Outlet />

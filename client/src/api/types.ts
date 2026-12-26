@@ -95,3 +95,22 @@ export interface RequestList {
   page: number;
   limit: number;
 }
+
+export interface AuditEvent {
+  id: string;
+  at: string;
+  actor: { kind: 'user' | 'system'; userId: string | null; name: string | null };
+  action: string;
+  entityType: string;
+  entityId: string;
+  /** The user's or resource's name, when it still exists. */
+  entityName: string | null;
+  meta: Record<string, unknown>;
+}
+
+export interface AuditList {
+  events: AuditEvent[];
+  total: number;
+  page: number;
+  limit: number;
+}

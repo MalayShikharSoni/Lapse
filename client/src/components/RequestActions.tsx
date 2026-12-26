@@ -4,7 +4,9 @@ import type { RequestDetail } from '../api/types';
 import { friendlyError } from '../lib/errors';
 import type { Actions } from '../lib/permissions';
 import { Button } from './Button';
+import { DecisionForm } from './DecisionForm';
 import { TextArea } from './Field';
+import { GithubAccess } from './GithubAccess';
 import { Banner } from './States';
 import styles from './RequestActions.module.css';
 
@@ -123,23 +125,18 @@ export function RequestActions({ request, actions, isOwner, onChanged, onStale }
 
       {open === 'decide' ? (
         <div className={styles.form}>
-          <TextArea
-            label="Note for the requester"
-            hint="Optional if you approve. Required if you reject, so they know why."
-            value={text}
-            maxLength={1000}
-            onChange={(e) => setText(e.target.value)}
+          {request.resourceSnapshot.provider === 'github' ? (
+            <GithubAccess repo={request.resourceSnapshot.providerConfig} account={request.githubUsername} />
+          ) : null}
+          <DecisionForm
+            requestId={request.id}
+            onDecided={(updated) => {
+              setOpen(undefined);
+              onChanged(updated);
+            }}
+            onStale={onStale}
+            extra={<Button onClick={() => toggle('decide')}>Not now</Button>}
           />
-          <div className={styles.row}>
-            <Button variant="primary" busy={busy === 'approve'} onClick={() => void run('approve', 'approve', text.trim() ? { note: text.trim() } : {})}>
-              Approve
-            </Button>
-            <Button variant="danger" busy={busy === 'reject'} disabled={!text.trim()} onClick={() => void run('reject', 'reject', { note: text.trim() })}>
-              Reject
-            </Button>
-            <Button onClick={() => toggle('decide')}>Not now</Button>
-          </div>
-          {!text.trim() ? <p className={styles.hint}>To reject, write a note first.</p> : null}
         </div>
       ) : null}
     </div>
