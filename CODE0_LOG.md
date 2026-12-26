@@ -43,3 +43,15 @@ The second plan fixed these but added a new problem. Closing a failed request co
 **How I verified it:** ran the tests
 
 **Outcome:** 113 tests passing. The rules don't depend on Express or the database.
+
+## 4. Login, roles and disabling users
+
+**What I asked:** Add auth and roles, with the role read from the database on every request and the last admin protected.
+
+**How Code0 helped:** It built the API and tests, and made the server refuse to start if the database indexes are missing.
+
+**What was wrong or missing:** The last-admin check changed the user first and undid it afterwards, so a crash in between could leave no admin. I asked for a check before the change and a way to recover.
+
+**How I verified it:** signed up with role "admin" and got requester, tried to disable the last admin and got 409
+
+**Outcome:** tests passing.

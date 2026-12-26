@@ -13,6 +13,12 @@ describe('loadEnv', () => {
     expect(env.PORT).toBe(4000);
     expect(env.NODE_ENV).toBe('development');
     expect(env.GITHUB_TOKEN).toBeUndefined();
+    expect(env.SESSION_HOURS).toBe(8);
+    expect(env.BCRYPT_ROUNDS).toBe(12);
+  });
+
+  it('rejects a bcrypt cost that is too low to be safe', () => {
+    expect(() => loadEnv({ ...valid, BCRYPT_ROUNDS: '2' })).toThrow(/BCRYPT_ROUNDS/);
   });
 
   it('fails clearly, naming every missing required variable', () => {
