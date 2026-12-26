@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "seed:admin": "tsx --env-file=../.env src/scripts/seedAdmin.ts",
-    "seed:demo": "tsx --env-file=../.env src/scripts/seedDemo.ts"
+    "seed:demo": "tsx --env-file=../.env src/scripts/seedDemo.ts",
+    "seed:admin:prod": "node dist/scripts/seedAdmin.js",
+    "seed:demo:prod": "node dist/scripts/seedDemo.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

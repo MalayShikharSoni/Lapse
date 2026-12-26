@@ -18,8 +18,10 @@ async function main(): Promise<void> {
   await mongoose.connect(getEnv().MONGODB_URI);
   await ensureIndexes();
   const results = await seedDemoUsers(parsed.data.DEMO_PASSWORD);
-  for (const user of DEMO_USERS) {
-    console.log(`${user.email} (${user.role}): ${results[user.email]}`);
+  const roles = new Map(DEMO_USERS.map((u) => [u.email, u.role]));
+  for (const [what, result] of Object.entries(results)) {
+    const role = roles.get(what);
+    console.log(`${what}${role ? ` (${role})` : ''}: ${result}`);
   }
 }
 

@@ -49,6 +49,16 @@ const envSchema = z
   // DEVELOPMENT ONLY. Makes every simulated revoke fail, to demonstrate retries and
   // the "needs attention" flag. Refused at startup when NODE_ENV is production.
   SIMULATED_REVOKE_FAILS: flag,
+
+  // How many reverse proxies sit in front of this server (the host's load balancer counts as one).
+  // The client address is read from X-Forwarded-For counting this many hops from the right, so a
+  // browser cannot choose its own address by sending that header. Left unset it is 1 in production
+  // and 0 otherwise; set it to 0 if nothing proxies the server.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).optional(),
+
+  // Lets `seed:demo` run when NODE_ENV is production, for demo logins on a live site. Without it
+  // the seed refuses. In production it creates a requester, an approver and two simulated resources.
+  ALLOW_DEMO_SEED_IN_PRODUCTION: flag,
   })
   .superRefine((env, ctx) => {
     if (env.SIMULATED_REVOKE_FAILS && env.NODE_ENV === 'production') {
@@ -77,6 +87,11 @@ const envSchema = z
   });
 
 export type Env = z.infer<typeof envSchema>;
+
+/** Proxies to trust for the client address: the setting, else 1 in production (a host's proxy) and 0 elsewhere. */
+export function trustProxyHops(env: Pick<Env, 'NODE_ENV' | 'TRUST_PROXY_HOPS'>): number {
+  return env.TRUST_PROXY_HOPS ?? (env.NODE_ENV === 'production' ? 1 : 0);
+}
 
 export class EnvError extends Error {
   constructor(public readonly issues: string[]) {
