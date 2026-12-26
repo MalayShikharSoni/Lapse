@@ -1,6 +1,6 @@
-import { AccessRequest, AuditEvent, Resource, User } from '../models';
+import { AccessRequest, AuditEvent, Resource, SimulatedGrant, User } from '../models';
 
-const MODELS = [User, Resource, AccessRequest, AuditEvent];
+const MODELS = [User, Resource, AccessRequest, AuditEvent, SimulatedGrant];
 
 export const ONE_OPEN_REQUEST_INDEX = 'one_open_request_per_target';
 

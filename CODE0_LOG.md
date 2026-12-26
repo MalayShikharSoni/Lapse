@@ -67,3 +67,15 @@ The second plan fixed these but added a new problem. Closing a failed request co
 **How I verified it:** ran and checked
 
 **Outcome:** tests passing.
+
+## 6. Automatic expiry worker
+
+**What I asked:** Build the worker so access still ends after a crash, a restart or a failed revocation.
+
+**How Code0 helped:** It built the worker and tested a crash at every point of a grant.
+
+**What was wrong or missing:** An old retry time could delay a revocation. A test caught it, and Code0 fixed it.
+
+**How I verified it:** approved a 1 minute grant, stopped the server, restarted it after expiry and saw it end.
+
+**Outcome:** tests passing.

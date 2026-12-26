@@ -57,6 +57,8 @@ const accessRequestSchema = new Schema(
     // Why the request is being revoked; decides expired vs revoked at the end.
     revokeIntent: { type: String, enum: ['expiry', 'revoke'] },
     providerGrantRef: String,
+    // When an invitation was sent and is waiting to be accepted (awaiting_acceptance).
+    invitedAt: Date,
 
     // Set (and saved) BEFORE the provider is called. Proof that Lapse may have created access.
     grantAttemptedAt: Date,

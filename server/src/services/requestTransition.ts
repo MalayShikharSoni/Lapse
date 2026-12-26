@@ -16,6 +16,13 @@ export interface TransitionRequestInput {
   set?: Record<string, unknown>;
   /** Free-form detail stored on the history event. */
   meta?: Record<string, unknown>;
+  /** Name for the history event when it should differ from the action (e.g. "revoke_skipped"). */
+  eventAction?: string;
+  /**
+   * Set to false to change the status without adding a history event. Used only for
+   * the repeating retry cycle of a failing revocation, so the history stays bounded.
+   */
+  recordEvent?: boolean;
 }
 
 /**
@@ -64,19 +71,23 @@ export async function transitionRequest(input: TransitionRequestInput) {
       { _id: current._id, status: current.status },
       {
         $set,
-        $push: {
-          events: {
-            at: now,
-            actor:
-              input.actor.kind === 'system'
-                ? { kind: 'system' }
-                : { kind: 'user', userId: input.actorUserId },
-            action: input.action,
-            fromStatus: current.status,
-            toStatus: result.to,
-            meta: input.meta ?? {},
-          },
-        },
+        ...(input.recordEvent === false
+          ? {}
+          : {
+              $push: {
+                events: {
+                  at: now,
+                  actor:
+                    input.actor.kind === 'system'
+                      ? { kind: 'system' }
+                      : { kind: 'user', userId: input.actorUserId },
+                  action: input.eventAction ?? input.action,
+                  fromStatus: current.status,
+                  toStatus: result.to,
+                  meta: input.meta ?? {},
+                },
+              },
+            }),
       },
       { new: true },
     ),

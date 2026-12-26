@@ -169,7 +169,17 @@ describe('status changes happen only in transitionRequest', () => {
 
     it('no other file updates, replaces or bulk-writes AccessRequest documents', () => {
       const writes = /AccessRequest\s*\.\s*(findOneAndUpdate|findByIdAndUpdate|updateOne|updateMany|replaceOne|findOneAndReplace|findByIdAndDelete|bulkWrite|insertMany)\b/;
-      expect(offenders(writes, ['services/requestTransition.ts'])).toEqual([]);
+      // requestBookkeeping.ts holds the worker's lease and grant-attempt writes. None of them
+      // may touch status (checked just below, and refused at runtime by the model).
+      expect(offenders(writes, ['services/requestTransition.ts', 'services/requestBookkeeping.ts'])).toEqual([]);
+    });
+
+    it('the bookkeeping file never writes status or isOpen', () => {
+      const text = files.find((f) => f.path === 'services/requestBookkeeping.ts')?.text ?? '';
+      expect(text).not.toBe('');
+      const updateDocs = [...text.matchAll(/\$(?:set|min|max|inc|unset|push)\s*:\s*\{([^}]*)\}/g)].map((m) => m[1] ?? '');
+      expect(updateDocs.length).toBeGreaterThan(0);
+      for (const doc of updateDocs) expect(doc).not.toMatch(/\b(status|isOpen)\b/);
     });
 
     it('no file reaches around Mongoose to the raw AccessRequest collection', () => {
