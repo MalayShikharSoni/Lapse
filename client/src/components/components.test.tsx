@@ -86,6 +86,8 @@ describe('countdown', () => {
     const over = renderToStaticMarkup(<Countdown expiresAt={new Date(now - 5000).toISOString()} />);
     expect(over).toMatch(/The time is up/);
     expect(over).toMatch(/Ending now/);
+    // Overdue access must not look healthy.
+    expect(over).toMatch(/soon/);
   });
 
   it('is a single short line in a list', () => {

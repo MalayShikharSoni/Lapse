@@ -30,7 +30,7 @@ export function Countdown({ expiresAt, activatedAt, compact = false }: Props) {
   const share = start && end > start ? Math.min(1, Math.max(0, left / (end - start))) : undefined;
 
   return (
-    <div className={`${styles.box} ${!over && left < 60_000 ? styles.soon : ''}`}>
+    <div className={`${styles.box} ${left < 60_000 ? styles.soon : ''}`}>
       <p className={styles.caption}>{over ? 'The time is up' : 'Time left'}</p>
       <p className={styles.time} role="timer" aria-label={spoken}>
         <span aria-hidden="true">{over ? 'Ending now…' : formatCountdown(left)}</span>

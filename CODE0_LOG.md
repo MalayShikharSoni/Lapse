@@ -28,7 +28,7 @@ The second plan fixed these but added a new problem. Closing a failed request co
 
 **What went wrong:** The server typecheck failed on `vitest.config.ts` because the server compiles as CommonJS. Code0 renamed it to `vitest.config.mts`, which fixed it.
 
-**How I verified it:** [Only what you ran yourself, e.g. ran the typecheck and tests, opened localhost:5173 and saw "API: ok", checked that .env is ignored]
+**How I verified it:** Opened localhost:5173 and saw "API: ok", checked that .env is ignored
 
 **Outcome:** Scaffold working and committed in `fbffcbc`.
 

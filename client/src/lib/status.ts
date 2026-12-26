@@ -23,7 +23,7 @@ export function isSettled(request: Pick<RequestSummary, 'status' | 'isOpen'>): b
 }
 
 /** A sentence a normal person understands, written for whoever is looking. */
-export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff', events: HistoryEvent[] = []): string {
+export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff', events: HistoryEvent[] = [], now?: number): string {
   const you = viewer === 'owner';
   const github = request.resourceSnapshot.provider === 'github';
   switch (request.status) {
@@ -44,6 +44,10 @@ export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff'
         ? 'This was approved, but the access could not be set up. An approver can try again, or close the request.'
         : 'Setting up the access failed. Retry it, or close the request.';
     case 'active':
+      // The page can be behind the clock, for example while the server is unreachable.
+      if (now !== undefined && request.expiresAt && new Date(request.expiresAt).getTime() <= now) {
+        return `${you ? 'Your' : 'The'} time is up. Lapse still has to remove the access, and does so automatically.`;
+      }
       return you
         ? github
           ? 'You have access. It will be removed automatically when the time runs out.'
@@ -65,6 +69,18 @@ export function explainStatus(request: RequestSummary, viewer: 'owner' | 'staff'
       if (!request.activatedAt) return 'This request was closed before access was turned on. Anything already set up was removed.';
       return 'The access was ended early and has been removed.';
   }
+}
+
+/** The reasons Lapse records itself, in words for people. A reason someone typed is shown as they wrote it. */
+const SYSTEM_END_REASONS = new Map([
+  ['access expired', 'The time ran out'],
+  ['cancelled by requester', 'The requester cancelled it'],
+  ['user disabled', 'The account was disabled'],
+  ['access could not be set up', 'The access could not be set up'],
+]);
+
+export function describeEndReason(reason: string): string {
+  return SYSTEM_END_REASONS.get(reason) ?? reason;
 }
 
 /** How often to look again while a person watches this request. null: it is finished, stop. */

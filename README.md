@@ -10,6 +10,31 @@ Lapse is a small MERN app for temporary access. Requesters ask for access to a r
 - Admins manage resources, roles and accounts. Disabling an account ends all its access.
 - A history on every request, and an audit log for changes to people and resources.
 
+## Screenshots
+
+All people and resources shown are made-up demo data.
+
+### Asking for access
+
+![New request form](docs/screenshots/02-new-request-filled.png)
+![My requests, in several statuses](docs/screenshots/03-my-requests.png)
+
+### Approving, and access that ends by itself
+
+![Requests waiting for approval](docs/screenshots/06-approvals-waiting.png)
+![Active access with a countdown](docs/screenshots/04-active-countdown.png)
+![Expired request with its full history](docs/screenshots/05-finished-timeline.png)
+
+### When removal fails
+
+![A failed removal at the top of approvals](docs/screenshots/07-approvals-failed-removal.png)
+
+### Admin
+
+![Resources](docs/screenshots/08-admin-resources.png)
+![Disabling a user](docs/screenshots/09-admin-users-disable-confirm.png)
+![Audit log](docs/screenshots/10-audit-log.png)
+
 ## Technologies
 
 - **Client:** React 18, React Router, TypeScript, Vite, CSS modules

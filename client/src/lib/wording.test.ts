@@ -4,7 +4,7 @@ import { STATUSES } from '../api/types';
 import { makeEvent, makeRequest } from '../test/fixtures';
 import { formatMinutes, friendlyError } from './errors';
 import { describeEvent } from './history';
-import { explainStatus, pollDelayMs, STATUS_LABEL } from './status';
+import { describeEndReason, explainStatus, pollDelayMs, STATUS_LABEL } from './status';
 import { formatCountdown, spokenRemaining, timeAgo } from './time';
 
 describe('status wording', () => {
@@ -180,5 +180,21 @@ describe('time formatting', () => {
     expect(timeAgo('2026-06-01T11:55:00Z', now)).toBe('5 minutes ago');
     expect(timeAgo('2026-06-01T09:00:00Z', now)).toBe('3 hours ago');
     expect(timeAgo('2026-05-30T12:00:00Z', now)).toBe('2 days ago');
+  });
+});
+
+describe('once the time is up', () => {
+  const request = makeRequest({ status: 'active', expiresAt: '2026-06-01T12:00:00Z' });
+
+  it('stops saying the access is on', () => {
+    const after = Date.parse('2026-06-01T12:00:01Z');
+    expect(explainStatus(request, 'owner', [], after)).toMatch(/Your time is up/);
+    expect(explainStatus(request, 'staff', [], after)).toMatch(/The time is up/);
+    expect(explainStatus(request, 'owner', [], Date.parse('2026-06-01T11:59:00Z'))).toMatch(/access is on/);
+  });
+
+  it('words the reasons Lapse writes, and leaves typed ones alone', () => {
+    expect(describeEndReason('access expired')).toBe('The time ran out');
+    expect(describeEndReason('no longer on the incident')).toBe('no longer on the incident');
   });
 });

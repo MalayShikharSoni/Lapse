@@ -10,10 +10,11 @@ import { StatusBadge } from '../components/StatusBadge';
 import { Banner, ErrorState, Loading } from '../components/States';
 import { Timeline } from '../components/Timeline';
 import { useLiveData } from '../hooks/useLiveData';
+import { useNow } from '../hooks/useNow';
 import { homeFor, isStaffRole } from '../lib/access';
 import { formatMinutes, friendlyError } from '../lib/errors';
 import { availableActions, hasAnyAction, isOwner, isStaff } from '../lib/permissions';
-import { explainStatus, pollDelayMs, STATUS_LABEL } from '../lib/status';
+import { describeEndReason, explainStatus, pollDelayMs, STATUS_LABEL } from '../lib/status';
 import { formatDateTime } from '../lib/time';
 import page from './Page.module.css';
 import styles from './RequestDetailPage.module.css';
@@ -31,6 +32,8 @@ function RequestDetailView({ id }: { id: string }) {
     (request) => pollDelayMs(request, serverNow()),
     id,
   );
+
+  const now = useNow(1000);
 
   // Say so, in words, when the status changes while the page is open.
   const [notice, setNotice] = useState<string>();
@@ -104,7 +107,7 @@ function RequestDetailView({ id }: { id: string }) {
       ) : null}
 
       <section className={page.panel} aria-label="Where this stands">
-        <p className={styles.explain}>{explainStatus(request, owner ? 'owner' : 'staff', request.events)}</p>
+        <p className={styles.explain}>{explainStatus(request, owner ? 'owner' : 'staff', request.events, now)}</p>
         {request.status === 'active' && request.expiresAt ? (
           <div className={styles.countdown}>
             <Countdown expiresAt={request.expiresAt} activatedAt={request.activatedAt} />
@@ -180,7 +183,7 @@ function RequestDetailView({ id }: { id: string }) {
           {request.endReason && !request.isOpen ? (
             <div className={page.wide}>
               <dt>Why it ended</dt>
-              <dd>{request.endReason}</dd>
+              <dd>{describeEndReason(request.endReason)}</dd>
             </div>
           ) : null}
         </dl>
