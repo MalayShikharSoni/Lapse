@@ -1,27 +1,10 @@
 import { getEnv } from '../config/env';
-import type { AccessState, GrantProvider, GrantTarget, ProviderName } from './GrantProvider';
+import type { GrantProvider, ProviderName } from './GrantProvider';
+import { GitHubProvider } from './githubProvider';
 import { SimulatedProvider } from './simulatedProvider';
 
-/** Placeholder until the GitHub provider is built: every call fails clearly. */
-class UnavailableProvider implements GrantProvider {
-  constructor(private readonly name: string) {}
-
-  private fail(): never {
-    throw new Error(`The ${this.name} provider is not available yet`);
-  }
-  check(_target: GrantTarget): Promise<AccessState> {
-    return Promise.resolve().then(() => this.fail());
-  }
-  grant(_target: GrantTarget): Promise<Exclude<AccessState, { state: 'none' }>> {
-    return Promise.resolve().then(() => this.fail());
-  }
-  revoke(_target: GrantTarget): Promise<void> {
-    return Promise.resolve().then(() => this.fail());
-  }
-}
-
 let simulated: SimulatedProvider | undefined;
-let github: GrantProvider | undefined;
+let github: GitHubProvider | undefined;
 
 /** For tests that change the environment. */
 export function resetProviders(): void {
@@ -36,6 +19,17 @@ export function getProvider(name: ProviderName): GrantProvider {
     simulated ??= new SimulatedProvider({ revokeFails: env.SIMULATED_REVOKE_FAILS && env.NODE_ENV !== 'production' });
     return simulated;
   }
-  github ??= new UnavailableProvider('github');
+  return getGitHubProvider();
+}
+
+export function getGitHubProvider(): GitHubProvider {
+  if (!github) {
+    const env = getEnv();
+    // Leave a margin under the worker's own timeout so this reports the failure first.
+    github = new GitHubProvider({
+      getToken: () => getEnv().GITHUB_TOKEN,
+      timeoutMs: Math.max(1000, Math.floor(env.PROVIDER_TIMEOUT_SECONDS * 1000 * 0.8)),
+    });
+  }
   return github;
 }

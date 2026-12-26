@@ -612,7 +612,7 @@ describe('access requests', () => {
         name: 'Renamed repo',
         description: 'now different',
         maxDurationMinutes: 5,
-        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'admin' },
+        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'push' },
       });
       expect(edit.status).toBe(200);
 
@@ -639,7 +639,7 @@ describe('access requests', () => {
 
       await admin.agent.patch(`/api/resources/${resource.id}`).send({
         name: 'Renamed repo',
-        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'admin' },
+        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'push' },
       });
       const fresh = await createVia(second.agent, resource.id);
 
@@ -647,7 +647,7 @@ describe('access requests', () => {
       const stored = await AccessRequest.findById(fresh.id);
       expect(stored?.resourceSnapshot).toMatchObject({
         name: 'Renamed repo',
-        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'admin' },
+        providerConfig: { owner: 'other-org', repo: 'other-repo', permission: 'push' },
       });
       expect(stored?.targetKey).toBe('github:other-org/other-repo/second-user');
     });

@@ -25,7 +25,7 @@ const staffActor = (user: { _id: unknown }) => ({
 
 /** A request the worker has already granted: active, grantAttemptedAt set, access present. */
 async function grantedRequest(
-  world: ReturnType<typeof makeWorld>,
+  world: { provider: SimulatedProvider; clock: { now: () => Date } },
   overrides: Record<string, unknown> = {},
   ownerId?: unknown,
 ) {

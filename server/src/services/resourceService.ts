@@ -1,6 +1,9 @@
 import { HttpError } from '../middleware/errorHandler';
 import { Resource } from '../models';
+import { permissionProblem } from '../domain/githubPermission';
 import type { Role } from '../domain/roles';
+import { GitHubError } from '../providers/githubProvider';
+import { getGitHubProvider } from '../providers/registry';
 import {
   providerConfigSchemas,
   type CreateResourceInput,
@@ -25,7 +28,34 @@ function nameTaken(err: unknown): boolean {
   return (err as { code?: number }).code === 11000;
 }
 
+/**
+ * GitHub ignores the permission on a personal account's repository and gives collaborators write
+ * access, so a resource there may only say `push`; saying "read" would be shown but not enforced.
+ * Asks GitHub who owns the repository. If that cannot be found out, the answer is no, not "probably fine".
+ * `push` is right on every kind of owner, so it needs no lookup.
+ */
+async function assertGithubPermissionEnforceable(config: { owner: string; repo: string; permission: string }): Promise<void> {
+  if (config.permission === 'push') return;
+  let ownerType;
+  try {
+    ownerType = await getGitHubProvider().ownerType(config);
+  } catch (err) {
+    if (err instanceof GitHubError) {
+      throw new HttpError(
+        502,
+        'github_unverified',
+        `Could not check whether ${config.owner} is a personal account or an organisation, which decides whether "${config.permission}" can be enforced: ${err.message}`,
+        { reason: err.kind },
+      );
+    }
+    throw err;
+  }
+  const problem = permissionProblem(ownerType, config.permission);
+  if (problem) throw new HttpError(400, 'permission_not_enforceable', problem, { ownerType, allowedPermissions: ['push'] });
+}
+
 export async function createResource(actorId: string, input: CreateResourceInput) {
+  if (input.provider === 'github') await assertGithubPermissionEnforceable(input.providerConfig);
   let resource;
   try {
     resource = await Resource.create(input);
@@ -62,6 +92,9 @@ export async function updateResource(actorId: string, id: string, input: UpdateR
       });
     }
     changes.providerConfig = parsed.data;
+    if (existing.provider === 'github') {
+      await assertGithubPermissionEnforceable(parsed.data as { owner: string; repo: string; permission: string });
+    }
   }
 
   const diff: Record<string, { from: unknown; to: unknown }> = {};

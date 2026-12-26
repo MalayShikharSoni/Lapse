@@ -1,3 +1,4 @@
+import type { GrantProvider } from '../../src/providers/GrantProvider';
 import { SimulatedProvider } from '../../src/providers/simulatedProvider';
 import type { WorkerConfig } from '../../src/worker/config';
 import { createProcessor, type Checkpoint } from '../../src/worker/processor';
@@ -32,9 +33,9 @@ export function makeClock(start = new Date('2026-06-01T12:00:00.000Z')) {
 
 export type Clock = ReturnType<typeof makeClock>;
 
-export interface WorldOptions {
+export interface WorldOptions<P extends GrantProvider = SimulatedProvider> {
   config?: Partial<WorkerConfig>;
-  provider?: SimulatedProvider;
+  provider?: P;
   clock?: Clock;
   checkpoint?: (point: Checkpoint, requestId: string) => void | Promise<void>;
 }
@@ -44,8 +45,8 @@ export interface WorldOptions {
  * the same provider and clock behave like two server instances, or one server before
  * and after a restart.
  */
-export function makeWorld(options: WorldOptions = {}) {
-  const provider = options.provider ?? new SimulatedProvider();
+export function makeWorld<P extends GrantProvider = SimulatedProvider>(options: WorldOptions<P> = {}) {
+  const provider = (options.provider ?? new SimulatedProvider()) as P;
   const clock = options.clock ?? makeClock();
   const config = { ...BASE_CONFIG, ...options.config };
   const processor = createProcessor({
@@ -60,3 +61,12 @@ export function makeWorld(options: WorldOptions = {}) {
 }
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** Waits until a condition is true, instead of guessing how long something takes on a busy machine. */
+export async function waitFor(condition: () => boolean, timeoutMs = 10_000): Promise<void> {
+  const began = Date.now();
+  while (!condition()) {
+    if (Date.now() - began > timeoutMs) throw new Error(`waitFor timed out after ${timeoutMs} ms`);
+    await sleep(5);
+  }
+}

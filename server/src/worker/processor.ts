@@ -194,6 +194,7 @@ export function createProcessor(deps: WorkerDeps) {
       if (request.grantAttemptedAt && existing.state !== 'none') {
         outcome = existing; // a previous attempt got through: it is ours
       } else {
+        if (provider.preflight) await withTimeout(provider.preflight(target), config.providerTimeoutMs, 'preflight');
         await recordGrantAttempt(id, now());
         await checkpoint('after_attempt_saved', id);
         outcome = await withTimeout(provider.grant(target), config.providerTimeoutMs, 'grant');

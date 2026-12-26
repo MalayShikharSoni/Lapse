@@ -5,7 +5,9 @@ let mongod: MongoMemoryServer | undefined;
 
 /** Starts an in-memory MongoDB and connects mongoose to it. */
 export async function startTestDb(): Promise<void> {
-  mongod = await MongoMemoryServer.create();
+  // mongodb-memory-server gives up after a hard-coded 10 s, which a busy machine (many test files
+  // starting a mongod at once) can exceed. That failed whole suites, with their tests skipped.
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
   await mongoose.connect(mongod.getUri());
 }
 

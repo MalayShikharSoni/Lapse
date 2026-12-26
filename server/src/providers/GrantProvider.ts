@@ -28,6 +28,12 @@ export interface GrantTarget {
 export interface GrantProvider {
   /** Read-only: does this target have access, and in what form? */
   check(target: GrantTarget): Promise<AccessState>;
+  /**
+   * Optional. Called just before the worker records that a grant is being attempted. Throw to
+   * refuse: nothing has been changed in the outside system, so the request is not marked as
+   * attempted and a later close will not call revoke.
+   */
+  preflight?(target: GrantTarget): Promise<void>;
   /** Idempotent. Resolves to the state after granting: `active`, or `invited`. */
   grant(target: GrantTarget): Promise<Exclude<AccessState, { state: 'none' }>>;
   /** Idempotent. Resolves when the target no longer has access or an invitation. */

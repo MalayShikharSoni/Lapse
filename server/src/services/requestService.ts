@@ -46,6 +46,11 @@ export async function createRequest(user: AuthUser, input: CreateRequestInput) {
       throw new HttpError(400, 'github_username_required', 'Add your GitHub username to your profile first');
     }
     githubUsername = user.githubUsername;
+    const owner = String((providerConfig as { owner?: unknown }).owner ?? '');
+    if (githubUsername.toLowerCase() === owner.toLowerCase()) {
+      // The owner already has full access and cannot be added or removed as a collaborator.
+      throw new HttpError(400, 'github_username_is_owner', 'Your GitHub username owns this repository, so there is nothing to request');
+    }
     targetKey = buildTargetKey({
       provider: 'github',
       providerConfig: providerConfig as { owner: string; repo: string },

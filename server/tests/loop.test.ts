@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createLoop } from '../src/worker/loop';
-import { sleep, silentLog } from './helpers/worker';
+import { sleep, silentLog, waitFor } from './helpers/worker';
 
 describe('worker loop', () => {
   it('never runs two ticks at the same time, even when a tick is slower than the interval', async () => {
@@ -21,7 +21,7 @@ describe('worker loop', () => {
       },
     });
     loop.start();
-    await sleep(400);
+    await waitFor(() => starts.length >= 3);
     await loop.stop();
 
     expect(starts.length).toBeGreaterThanOrEqual(3);
@@ -65,10 +65,12 @@ describe('worker loop', () => {
       },
     });
     loop.start();
-    await sleep(60);
+    await waitFor(() => times.length >= 1);
+    await sleep(60); // no second tick follows within the 5000 ms interval
     await loop.stop();
     expect(times).toHaveLength(1);
-    expect(times[0]).toBeLessThan(50);
+    // "Immediately" means well inside the 5000 ms interval, not an exact number of milliseconds.
+    expect(times[0]).toBeLessThan(2000);
   });
 
   it('keeps going after a tick throws', async () => {
@@ -83,7 +85,7 @@ describe('worker loop', () => {
       },
     });
     loop.start();
-    await sleep(150);
+    await waitFor(() => calls >= 3);
     await loop.stop();
     expect(calls).toBeGreaterThanOrEqual(3);
     expect(errors).toHaveLength(1);
@@ -114,7 +116,7 @@ describe('worker loop', () => {
       },
     });
     loop.start();
-    await sleep(20); // the first tick is mid-way
+    await waitFor(() => calls >= 1); // the first tick has begun and is mid-way
     expect(loop.running).toBe(true);
     await loop.stop();
     expect(finished).toBe(true);
