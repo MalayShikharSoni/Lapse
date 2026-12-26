@@ -36,6 +36,25 @@ function personRef(value: unknown): PersonRef | null {
 }
 
 /**
+ * Error text from the outside system (a GitHub message, a timeout) is for approvers and admins. A
+ * requester still sees the plain reasons Lapse writes itself, such as "The invitation was not accepted
+ * in time". A grant error is stored in both `failureReason` and `lastError`, which is how it is recognised.
+ */
+function visibleFailureReason(request: HydratedDocument<AccessRequestAttrs>, privileged: boolean): string | null {
+  const reason = request.failureReason ?? null;
+  if (privileged || !reason) return reason;
+  return reason === request.lastError ? null : reason;
+}
+
+function visibleMeta(meta: unknown, privileged: boolean): unknown {
+  if (privileged || !meta || typeof meta !== 'object') return meta;
+  const copy = { ...(meta as Record<string, unknown>) };
+  delete copy.error;
+  if (copy.kind === 'grant_error') delete copy.reason;
+  return copy;
+}
+
+/**
  * How a request leaves the server. Internal bookkeeping (worker lease, provider
  * references) is never included, and provider error text is shown only to
  * approvers and admins.
@@ -64,7 +83,7 @@ export function toRequestDto(
     endedAt: request.endedAt ?? null,
     endedBy: request.endedBy?.kind ? { kind: request.endedBy.kind, userId: request.endedBy.userId ? String(request.endedBy.userId) : null } : null,
     endReason: request.endReason ?? null,
-    failureReason: request.failureReason ?? null,
+    failureReason: visibleFailureReason(request, privileged),
     needsAttention: request.needsAttention,
     attempts: request.attempts,
     lastError: privileged ? (request.lastError ?? null) : null,
@@ -72,14 +91,18 @@ export function toRequestDto(
     updatedAt: request.updatedAt,
     ...(options.includeEvents
       ? {
-          events: request.events.map((event) => ({
-            at: event.at,
-            actor: { kind: event.actor?.kind, userId: event.actor?.userId ? String(event.actor.userId) : null },
-            action: event.action,
-            fromStatus: event.fromStatus ?? null,
-            toStatus: event.toStatus ?? null,
-            meta: event.meta,
-          })),
+          events: request.events.map((event) => {
+            const person = personRef(event.actor?.userId);
+            return {
+              at: event.at,
+              // `name` is there when the history was loaded with the people populated.
+              actor: { kind: event.actor?.kind, userId: person?.id ?? null, name: person?.name ?? null },
+              action: event.action,
+              fromStatus: event.fromStatus ?? null,
+              toStatus: event.toStatus ?? null,
+              meta: visibleMeta(event.meta, privileged),
+            };
+          }),
         }
       : {}),
   };

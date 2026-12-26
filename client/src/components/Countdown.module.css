@@ -1,0 +1,54 @@
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.25rem;
+  background: var(--success-soft);
+  border: 1px solid #b9e0c4;
+  border-radius: var(--radius);
+  color: var(--success);
+}
+
+.caption {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.time {
+  font-size: clamp(2rem, 9vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums; /* digits keep their width, so the number does not jitter */
+}
+
+.track {
+  height: 6px;
+  margin-top: 0.35rem;
+  border-radius: 999px;
+  background: rgb(23 105 47 / 15%);
+  overflow: hidden;
+}
+
+.bar {
+  height: 100%;
+  background: currentColor;
+  transition: width 1s linear;
+}
+
+/* The last minute: warm colours, so it is noticed. */
+.soon {
+  background: var(--warning-soft);
+  border-color: #f0d98a;
+  color: var(--warning);
+}
+
+.compact {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--success);
+}
+
+.compact.soon {
+  background: none;
+  color: var(--warning);
+}

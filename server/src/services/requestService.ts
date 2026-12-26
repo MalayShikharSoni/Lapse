@@ -109,7 +109,8 @@ export async function getRequestDetail(user: AuthUser, id: string) {
 export async function loadForResponse(id: string | Types.ObjectId) {
   const request = await AccessRequest.findById(id)
     .populate('requester', 'name email')
-    .populate('decidedBy', 'name');
+    .populate('decidedBy', 'name')
+    .populate('events.actor.userId', 'name');
   if (!request) throw new HttpError(404, 'not_found', 'Request not found');
   return request;
 }

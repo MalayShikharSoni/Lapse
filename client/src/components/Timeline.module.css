@@ -1,0 +1,103 @@
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  gap: 0.85rem;
+  padding-bottom: 1.25rem;
+}
+
+/* The line joining one dot to the next. */
+.item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 0.5rem;
+  top: 1.1rem;
+  bottom: -0.1rem;
+  width: 2px;
+  background: var(--border);
+}
+
+.dot {
+  flex: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin-top: 0.2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 3px solid var(--border-strong);
+  position: relative;
+}
+
+.neutral .dot {
+  border-color: var(--border-strong);
+}
+.success .dot {
+  border-color: var(--success);
+}
+.warning .dot {
+  border-color: #d19a1d;
+}
+.danger .dot {
+  border-color: var(--danger);
+}
+.working .dot {
+  border-color: var(--accent);
+}
+
+.latest .dot {
+  background: currentColor;
+}
+.latest.neutral .dot {
+  background: var(--border-strong);
+}
+.latest.success .dot {
+  background: var(--success);
+}
+.latest.warning .dot {
+  background: #d19a1d;
+}
+.latest.danger .dot {
+  background: var(--danger);
+}
+
+.body {
+  min-width: 0;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* The exact date is for people who want it; on a phone the relative time is enough. */
+.exact {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .exact {
+    display: inline;
+  }
+}
+
+.detail {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  color: var(--muted);
+}
